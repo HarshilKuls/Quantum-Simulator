@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quantum Sandbox · Cyberpunk Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+  <div class="noise-overlay"></div>
+  <div class="scanline-overlay"></div>
+
+  <!-- ── Header ─────────────────────────────────────────────── -->
+  <header class="app-header">
+    <div class="header-brand">
+      <div class="brand-symbol">⟨ψ|</div>
+      <div>
+        <h1>Quantum Sandbox</h1>
+        <div class="brand-sub">Cyberpunk Visual Simulator · v2.0 · ECE/CS Edition</div>
+      </div>
+    </div>
+
+    <!-- Mode toggle -->
+    <div class="mode-switch-area">
+      <span class="mode-label">MODE</span>
+      <div class="mode-toggle-group">
+        <button class="mode-btn active" id="mode-guided" onclick="switchMode('guided')">
+          <span>⟨⟩</span> GUIDED
+        </button>
+        <button class="mode-btn" id="mode-sandbox" onclick="switchMode('sandbox')">
+          <span>◈</span> SANDBOX
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab switcher + nav bar -->
+    <div class="nav-area" id="guided-nav-area">
+      <div class="category-tabs">
+        <button class="cat-tab active" id="tab-protocols" onclick="switchCategory('protocol')">
+          <span class="cat-icon">⟨⟩</span> Protocols
+        </button>
+        <button class="cat-tab" id="tab-algorithms" onclick="switchCategory('algorithm')">
+          <span class="cat-icon">∑</span> Algorithms
+        </button>
+      </div>
+      <nav class="algo-nav" id="algo-nav"><!-- injected by JS --></nav>
+    </div>
+
+    <div class="header-status">
+      <div class="status-dot" id="status-dot"></div>
+      <span class="status-label" id="status-label">READY</span>
+    </div>
+  </header>
+
+  <!-- ── Main layout ─────────────────────────────────────────── -->
+  <div class="app-body">
+
+    <!-- LEFT PANEL ─────────────────────────────────────────── -->
+    <aside class="left-panel">
+
+      <!-- GUIDED MODE: Circuit + Controls + Gate Info -->
+      <div id="guided-panel">
+        <div class="panel-block">
+          <div class="block-title">Quantum Circuit</div>
+          <div class="circuit-wrap">
+            <canvas id="circuit-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-title">Controls</div>
+          <div class="step-controls">
+            <button class="ctrl-btn" id="btn-reset" title="Reset">⟨⟨</button>
+            <button class="ctrl-btn" id="btn-prev"  title="Step back">⟨</button>
+            <button class="ctrl-btn play-btn" id="btn-play" title="Play / Pause">▶</button>
+            <button class="ctrl-btn" id="btn-next"  title="Step forward">⟩</button>
+          </div>
+          <div class="step-counter">
+            Step <span id="step-cur">0</span> / <span id="step-tot">—</span>
+          </div>
+          <div class="speed-row">
+            <span class="speed-label">Speed</span>
+            <input type="range" id="speed-slider" min="200" max="1800" value="800" step="100"/>
+          </div>
+        </div>
+
+        <!-- HARDWARE STATS (Feature 2) -->
+        <div class="panel-block" id="hw-stats-block">
+          <div class="block-title">⚙ Hardware Stats</div>
+          <div class="hw-stats-grid">
+            <div class="hw-stat">
+              <span class="hw-stat-label">Circuit Depth</span>
+              <span class="hw-stat-val" id="hw-depth">—</span>
+            </div>
+            <div class="hw-stat">
+              <span class="hw-stat-label">Exec. Time</span>
+              <span class="hw-stat-val" id="hw-time">—</span>
+            </div>
+            <div class="hw-stat">
+              <span class="hw-stat-label">1Q Gates</span>
+              <span class="hw-stat-val" id="hw-1q">—</span>
+            </div>
+            <div class="hw-stat">
+              <span class="hw-stat-label">2Q Gates</span>
+              <span class="hw-stat-val" id="hw-2q">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-title">Current Gate</div>
+          <div class="gate-badge-row">
+            <div class="gate-badge" id="gate-badge">—</div>
+            <div class="gate-qubits" id="gate-qubits"></div>
+          </div>
+          <p class="gate-desc" id="gate-desc">Select a protocol or algorithm above to begin.</p>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-title">Description</div>
+          <p class="algo-desc" id="algo-desc">—</p>
+        </div>
+      </div>
+
+      <!-- SANDBOX MODE: Gate Palette + Circuit Builder -->
+      <div id="sandbox-panel" style="display:none">
+        <div class="panel-block">
+          <div class="block-title">
+            <span>◈</span> Sandbox Circuit
+            <button class="ctrl-btn sb-clear-btn" id="sb-clear" title="Clear circuit">CLR</button>
+          </div>
+          <div class="sb-qubit-row">
+            <span class="sb-label">Qubits</span>
+            <div class="sb-qubit-btns">
+              <button class="sb-qbit-btn active" data-n="1" onclick="setSandboxQubits(1)">1</button>
+              <button class="sb-qbit-btn" data-n="2" onclick="setSandboxQubits(2)">2</button>
+              <button class="sb-qbit-btn" data-n="3" onclick="setSandboxQubits(3)">3</button>
+            </div>
+          </div>
+          <!-- Sandbox circuit canvas with drag target -->
+          <div class="sb-circuit-wrap" id="sb-circuit-wrap">
+            <canvas id="sb-circuit-canvas"></canvas>
+            <div id="sb-drop-overlay" class="sb-drop-overlay"></div>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-title"><span>⊕</span> Gate Palette</div>
+          <div class="gate-palette" id="gate-palette">
+            <!-- Single-qubit gates -->
+            <div class="palette-section">Single Qubit</div>
+            <div class="palette-gates">
+              <div class="pg" draggable="true" data-gate="H"  data-type="gate" title="Hadamard: creates superposition">H</div>
+              <div class="pg" draggable="true" data-gate="X"  data-type="gate" title="Pauli-X: bit flip (NOT)">X</div>
+              <div class="pg" draggable="true" data-gate="Y"  data-type="gate" title="Pauli-Y: bit+phase flip">Y</div>
+              <div class="pg" draggable="true" data-gate="Z"  data-type="gate" title="Pauli-Z: phase flip">Z</div>
+              <div class="pg" draggable="true" data-gate="S"  data-type="gate" title="S gate: π/2 phase">S</div>
+              <div class="pg" draggable="true" data-gate="T"  data-type="gate" title="T gate: π/4 phase">T</div>
+              <div class="pg" draggable="true" data-gate="Sd" data-type="gate" title="S† gate: -π/2 phase">S†</div>
+              <div class="pg" draggable="true" data-gate="Td" data-type="gate" title="T† gate: -π/4 phase">T†</div>
+            </div>
+            <!-- Two-qubit gates -->
+            <div class="palette-section" id="palette-2q">Two Qubit</div>
+            <div class="palette-gates" id="palette-gates-2q">
+              <div class="pg pg-two" draggable="true" data-gate="cnot" data-type="cnot" title="CNOT: conditional NOT (control→target)">CNOT</div>
+              <div class="pg pg-two" draggable="true" data-gate="cz"   data-type="cz"   title="CZ: conditional phase flip">CZ</div>
+              <div class="pg pg-two" draggable="true" data-gate="swap" data-type="swap" title="SWAP: exchange qubit states">SWAP</div>
+            </div>
+            <!-- Measurement -->
+            <div class="palette-section">Measure</div>
+            <div class="palette-gates">
+              <div class="pg pg-meas" draggable="true" data-gate="measure" data-type="measure" title="Measure: collapse to |0⟩ or |1⟩">M</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-title">Circuit Steps</div>
+          <div id="sb-step-list" class="sb-step-list">
+            <div class="sb-step-empty">Drag gates onto the circuit above to build your quantum program.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NOISE SLIDER (always visible) ──────────────────── -->
+      <div class="panel-block noise-block">
+        <div class="block-title">
+          <span class="noise-icon">⚡</span> Quantum Noise
+          <span class="noise-level-badge" id="noise-level-badge">IDEAL</span>
+        </div>
+        <div class="noise-row">
+          <span class="noise-label">Decoherence</span>
+          <input type="range" id="noise-slider" min="0" max="100" value="0" step="1" class="noise-range"/>
+          <span class="noise-val" id="noise-val">0%</span>
+        </div>
+        <div class="noise-row">
+          <span class="noise-label">2Q Err Mult</span>
+          <input type="range" id="twoq-mul-slider" min="1" max="20" value="5" step="1" class="noise-range noise-range-violet"/>
+          <span class="noise-val noise-val-violet" id="twoq-mul-val">5×</span>
+        </div>
+        <div class="noise-indicators">
+          <div class="noise-ind" id="ni-t1">T₁ Relaxation<span>OFF</span></div>
+          <div class="noise-ind" id="ni-t2">T₂ Dephasing<span>OFF</span></div>
+          <div class="noise-ind" id="ni-dp">Depolarizing<span>OFF</span></div>
+        </div>
+        <p class="noise-desc" id="noise-desc">Ideal quantum hardware — no decoherence.</p>
+      </div>
+    </aside>
+
+    <!-- CENTER: Multi-Bloch Sphere ──────────────────────────── -->
+    <section class="center-panel">
+      <div class="bloch-area">
+        <div class="bloch-top-bar">
+          <span class="block-title">
+            <span id="bloch-title-mode">Bloch Sphere</span>
+          </span>
+          <div class="qubit-tabs" id="qubit-tabs"><!-- injected --></div>
+        </div>
+        <!-- Multi-bloch container: holds 1-3 bloch sphere wrappers -->
+        <div class="multi-bloch-container" id="multi-bloch-container">
+          <!-- Dynamically populated by JS -->
+        </div>
+        <div class="bloch-hint">drag to rotate · scroll to zoom · entanglement beams shown automatically</div>
+      </div>
+    </section>
+
+    <!-- RIGHT: State vector + Probabilities + Phasor ─────────── -->
+    <aside class="right-panel">
+      <div class="panel-block">
+        <div class="block-title">State Vector  <span class="state-eq" id="state-eq"></span></div>
+        <div id="state-vector-display" class="state-vector-display"></div>
+      </div>
+
+      <!-- PER-QUBIT STATS (Feature 1) -->
+      <div class="panel-block" id="qubit-stats-block">
+        <div class="block-title">
+          Per-Qubit Analysis
+          <span class="qstat-tab-group" id="qstat-tabs"></span>
+        </div>
+        <div id="qubit-stats-display" class="qubit-stats-display">
+          <div class="qstat-row">
+            <span class="qstat-label">|α|² (P₀)</span>
+            <div class="qstat-bar-wrap"><div class="qstat-bar qstat-bar-cyan" id="qs-alpha-bar"></div></div>
+            <span class="qstat-val" id="qs-alpha">—</span>
+          </div>
+          <div class="qstat-row">
+            <span class="qstat-label">|β|² (P₁)</span>
+            <div class="qstat-bar-wrap"><div class="qstat-bar qstat-bar-violet" id="qs-beta-bar"></div></div>
+            <span class="qstat-val" id="qs-beta">—</span>
+          </div>
+          <div class="qstat-divider"></div>
+          <div class="qstat-row">
+            <span class="qstat-label">Phase φ</span>
+            <span class="qstat-val qstat-phase" id="qs-phase" style="grid-column:2/-1;text-align:left;padding-left:4px">—</span>
+          </div>
+          <div class="qstat-divider"></div>
+          <div class="qstat-row">
+            <span class="qstat-label">⟨X⟩</span>
+            <div class="qstat-bar-wrap qstat-bipolar"><div class="qstat-center-tick"></div><div class="qstat-bar qstat-bar-green" id="qs-x-bar"></div></div>
+            <span class="qstat-val" id="qs-expX">—</span>
+          </div>
+          <div class="qstat-row">
+            <span class="qstat-label">⟨Y⟩</span>
+            <div class="qstat-bar-wrap qstat-bipolar"><div class="qstat-center-tick"></div><div class="qstat-bar qstat-bar-amber" id="qs-y-bar"></div></div>
+            <span class="qstat-val" id="qs-expY">—</span>
+          </div>
+          <div class="qstat-row">
+            <span class="qstat-label">⟨Z⟩</span>
+            <div class="qstat-bar-wrap qstat-bipolar"><div class="qstat-center-tick"></div><div class="qstat-bar qstat-bar-red" id="qs-z-bar"></div></div>
+            <span class="qstat-val" id="qs-expZ">—</span>
+          </div>
+          <div class="qstat-divider"></div>
+          <div class="qstat-row">
+            <span class="qstat-label">Purity Tr(ρ²)</span>
+            <div class="qstat-bar-wrap"><div class="qstat-bar qstat-bar-cyan" id="qs-purity-bar"></div></div>
+            <span class="qstat-val" id="qs-purity">—</span>
+          </div>
+          <div class="qstat-row">
+            <span class="qstat-label">V.N. Entropy</span>
+            <div class="qstat-bar-wrap"><div class="qstat-bar qstat-bar-violet" id="qs-entropy-bar"></div></div>
+            <span class="qstat-val" id="qs-entropy">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE INTERPRETATION (Feature 3) -->
+      <div class="panel-block">
+        <div class="block-title">⟨ψ| Live Interpretation</div>
+        <div id="live-interpret" class="live-interpret">
+          <p class="interp-line">◈ System initialized.</p>
+        </div>
+      </div>
+
+      <div class="panel-block">
+        <div class="block-title">Measurement Probabilities</div>
+        <div id="prob-chart-wrap" class="prob-chart-wrap">
+          <canvas id="prob-canvas" class="prob-canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="panel-block">
+        <div class="block-title">Phasor Diagram</div>
+        <canvas id="phasor-canvas" class="phasor-canvas"></canvas>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="quantum.js"></script>
+  <script src="algorithms.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
